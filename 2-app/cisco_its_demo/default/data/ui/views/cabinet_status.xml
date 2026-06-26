@@ -1,0 +1,390 @@
+<dashboard version="2" theme="dark">
+<label>Cabinet Status</label>
+<description>Cisco IE3400 roadway cabinet health monitoring — door alarm history, network events, and device status from IOS-XE syslog telemetry.</description>
+<definition><![CDATA[
+{
+  "title": "Cabinet Status",
+  "description": "Cisco IE3400 roadway cabinet health monitoring \u2014 door alarm history, network events, and device connectivity.",
+  "inputs": {
+    "input_global_time": {
+      "type": "input.timerange",
+      "title": "Time Range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          }
+        }
+      }
+    },
+    "visualizations": {
+      "splunk.line": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.area": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.column": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.bar": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.pie": {
+        "options": {
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.singlevalue": {
+        "options": {
+          "backgroundColor": "transparent",
+          "majorFontSize": 44,
+          "majorColor": "#00A4FD"
+        }
+      },
+      "splunk.table": {
+        "options": {
+          "backgroundColor": "transparent",
+          "headerVisibility": "fixed"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_door_alarm_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED\n| stats count AS door_alarm_count",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Door Alarm Count"
+    },
+    "ds_last_door_event": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED\n| stats max(_time) AS last_door_time\n| eval last_door_time=strftime(last_door_time,\"%Y-%m-%d %H:%M:%S\")",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Last Door Open Time"
+    },
+    "ds_iosxe_event_types": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\"\n| eval iosxe_mnemonic=coalesce(iosxe_mnemonic,\"UNKNOWN\")\n| stats count BY iosxe_mnemonic\n| sort -count\n| head 10",
+        "refresh": "120s",
+        "refreshType": "delay"
+      },
+      "name": "IOS-XE Event Types by Count"
+    },
+    "ds_door_alarm_timeline": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED\n| timechart span=1h count AS door_alarms",
+        "refresh": "300s",
+        "refreshType": "delay"
+      },
+      "name": "Door Alarm Timeline"
+    },
+    "ds_all_iosxe_events": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\"\n| eval event_mnemonic=coalesce(iosxe_mnemonic,\"UNKNOWN\")\n| eval event_severity=coalesce(iosxe_severity,\"unknown\")\n| eval event_message=_raw\n| table _time, host, event_mnemonic, event_severity, event_message\n| sort -_time\n| head 50",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "All IOS-XE Events"
+    },
+    "ds_device_connectivity": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\")\nOR (index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\")\n| stats latest(_time) AS last_seen, count AS event_count BY sourcetype, host\n| eval minutes_since=round((now()-last_seen)/60,0)\n| eval status=if(minutes_since<60,\"Online\",\"Stale\")\n| table sourcetype, host, event_count, minutes_since, status\n| sort status, -minutes_since",
+        "refresh": "120s",
+        "refreshType": "delay"
+      },
+      "name": "Device Connectivity Status"
+    }
+  },
+  "visualizations": {
+    "viz_bg_kpis": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_timeline": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_tables": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_kpi_door_count": {
+      "type": "splunk.singlevalue",
+      "title": "Door Alarms",
+      "dataSources": {
+        "primary": "ds_door_alarm_count"
+      },
+      "options": {
+        "majorField": "door_alarm_count",
+        "majorColor": "> if(value > 5, '#F74B4A', if(value > 0, '#FFB300', '#00C853'))",
+        "backgroundColor": "transparent",
+        "majorFontSize": 52
+      }
+    },
+    "viz_kpi_last_door": {
+      "type": "splunk.singlevalue",
+      "title": "Last Door Open",
+      "dataSources": {
+        "primary": "ds_last_door_event"
+      },
+      "options": {
+        "majorField": "last_door_time",
+        "majorColor": "#FFB300",
+        "backgroundColor": "transparent",
+        "majorFontSize": 28
+      }
+    },
+    "viz_door_timeline": {
+      "type": "splunk.line",
+      "title": "Door Alarm History",
+      "dataSources": {
+        "primary": "ds_door_alarm_timeline"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "xField": "_time",
+        "seriesColors": [
+          "#FFB300"
+        ]
+      }
+    },
+    "viz_event_types_bar": {
+      "type": "splunk.bar",
+      "title": "IOS-XE Event Types",
+      "dataSources": {
+        "primary": "ds_iosxe_event_types"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "xField": "iosxe_mnemonic",
+        "seriesColors": [
+          "#00A4FD"
+        ]
+      }
+    },
+    "viz_device_status_table": {
+      "type": "splunk.table",
+      "title": "Device Connectivity",
+      "dataSources": {
+        "primary": "ds_device_connectivity"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed"
+      }
+    },
+    "viz_all_events_table": {
+      "type": "splunk.table",
+      "title": "IOS-XE Event Log",
+      "dataSources": {
+        "primary": "ds_all_iosxe_events"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed",
+        "rowNumbers": true
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 980,
+      "display": "auto-scale",
+      "backgroundColor": "#101014"
+    },
+    "globalInputs": [
+      "input_global_time"
+    ],
+    "structure": [
+      {
+        "item": "viz_bg_kpis",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 20,
+          "w": 1400,
+          "h": 155
+        }
+      },
+      {
+        "item": "viz_kpi_door_count",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 30,
+          "w": 680,
+          "h": 135
+        }
+      },
+      {
+        "item": "viz_kpi_last_door",
+        "type": "block",
+        "position": {
+          "x": 740,
+          "y": 30,
+          "w": 660,
+          "h": 135
+        }
+      },
+      {
+        "item": "viz_bg_timeline",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 190,
+          "w": 1400,
+          "h": 280
+        }
+      },
+      {
+        "item": "viz_door_timeline",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 205,
+          "w": 870,
+          "h": 250
+        }
+      },
+      {
+        "item": "viz_event_types_bar",
+        "type": "block",
+        "position": {
+          "x": 930,
+          "y": 205,
+          "w": 470,
+          "h": 250
+        }
+      },
+      {
+        "item": "viz_bg_tables",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 485,
+          "w": 1400,
+          "h": 475
+        }
+      },
+      {
+        "item": "viz_device_status_table",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 500,
+          "w": 670,
+          "h": 220
+        }
+      },
+      {
+        "item": "viz_all_events_table",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 500,
+          "w": 670,
+          "h": 440
+        }
+      }
+    ]
+  },
+  "applicationProperties": {
+    "theme": "dark"
+  }
+}
+]]></definition>
+</dashboard>

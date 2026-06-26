@@ -1,0 +1,32 @@
+# ITS America Security Demo — Simulator Configuration
+
+splunk:
+  # Use https:// even for home lab — Splunk HEC always speaks TLS on port 8088.
+  # Set verify_ssl: false to skip certificate validation on self-signed certs.
+  hec_url: ""
+  hec_token: ""
+  verify_ssl: false
+
+indexes:
+  security: "cisco_its_security"
+  network: "cisco_its_network"
+
+devices:
+  cyber_vision:
+    host: "YOUR-IP-HERE"
+    name: "Cyber Vision Sensor"
+  ie3400:
+    host: "YOUR-IP-HERE"
+    name: "IE3400-Roadways-Cabinet-1"
+  ir1101:
+    host: "YOUR-IP-HERE"
+    name: "IR1101-Router-1"
+  ise:
+    host: "10.100.100.50"
+    name: "Cisco ISE"
+
+# Default scenario timing
+scenario:
+  default: "normal_operations"
+  event_interval_seconds: 10
+  total_events: 50

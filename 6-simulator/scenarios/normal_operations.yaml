@@ -1,0 +1,32 @@
+# Normal Operations Scenario
+# Simulates typical OT network activity with no security incidents
+
+name: normal_operations
+description: Typical OT network traffic — normal device communications, routine auth events
+
+generators:
+  cisco_cybervision:
+    weight: 0.8
+    event_types:
+      - traffic: 0.9
+      - new_component: 0.1
+
+  cisco_iosxe:
+    weight: 0.8
+    event_types:
+      - interface_updown: 0.3
+      - config_change: 0.1
+      - login: 0.3
+      - normal: 0.3
+
+  cisco_ise:
+    weight: 0.4
+    event_types:
+      - auth_success: 0.85
+      - auth_failure: 0.05
+      - authorization: 0.10
+
+expected_alerts: []
+expected_dashboards:
+  - security_overview: "Low KPIs, minimal events"
+  - risk_correlation: "0 correlated incidents"

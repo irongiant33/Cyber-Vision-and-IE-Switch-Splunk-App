@@ -1,0 +1,23 @@
+[]
+access = read : [ * ], write : [ sc_admin, power ]
+export = system
+
+[views]
+access = read : [ * ], write : [ sc_admin ]
+export = system
+
+[lookups]
+access = read : [ * ], write : [ sc_admin, power ]
+export = system
+
+[transforms]
+access = read : [ * ], write : [ sc_admin ]
+export = system
+
+[savedsearches]
+access = read : [ * ], write : [ sc_admin ]
+export = system
+
+[macros]
+access = read : [ * ], write : [ sc_admin ]
+export = system

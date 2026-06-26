@@ -1,0 +1,417 @@
+<dashboard version="2" theme="dark">
+<label>Cyber Vision Events</label>
+<description>Cisco Cyber Vision OT network security event explorer — port scans, new device detection, and security alerts from roadway cabinet infrastructure.</description>
+<definition><![CDATA[
+{
+  "title": "Cyber Vision Events",
+  "description": "Cisco Cyber Vision OT network security event explorer \u2014 port scans, new device detection, and security alerts.",
+  "inputs": {
+    "input_global_time": {
+      "type": "input.timerange",
+      "title": "Time Range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    },
+    "input_event_type": {
+      "type": "input.dropdown",
+      "title": "Event Type",
+      "options": {
+        "token": "cv_event_type_filter",
+        "defaultValue": "*",
+        "items": [
+          {
+            "label": "All Events",
+            "value": "*"
+          },
+          {
+            "label": "Port Scan",
+            "value": "port_scan"
+          },
+          {
+            "label": "New Component",
+            "value": "new_component"
+          },
+          {
+            "label": "Security Events",
+            "value": "security"
+          }
+        ]
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          }
+        }
+      }
+    },
+    "visualizations": {
+      "splunk.line": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.area": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.column": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.bar": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.pie": {
+        "options": {
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.singlevalue": {
+        "options": {
+          "backgroundColor": "transparent",
+          "majorFontSize": 44,
+          "majorColor": "#00A4FD"
+        }
+      },
+      "splunk.table": {
+        "options": {
+          "backgroundColor": "transparent",
+          "headerVisibility": "fixed"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_cv_all_events": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\"\n| where \"$cv_event_type_filter$\"=\"*\" OR SCVEventtype=\"$cv_event_type_filter$\"\n| eval event_type=coalesce(SCVEventtype,\"unknown\")\n| eval src_device=coalesce('cmp-a',\"unknown\")\n| eval dest_device=coalesce('cmp-b',\"unknown\")\n| eval device_name=coalesce(SCVComponentName,\"Unnamed\")\n| table _time, host, event_type, src_device, dest_device, device_name, msg, cat\n| sort -_time\n| head 100",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "All Cyber Vision Events"
+    },
+    "ds_cv_event_type_breakdown": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\"\n| eval event_type=coalesce(SCVEventtype,\"other\")\n| stats count BY event_type\n| sort -count",
+        "refresh": "120s",
+        "refreshType": "delay"
+      },
+      "name": "Event Type Breakdown"
+    },
+    "ds_cv_port_scans": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" SCVEventtype=port_scan\n| eval src_device=coalesce('cmp-a',\"Unknown\")\n| eval dst_device=coalesce('cmp-b',\"Unknown\")\n| stats count AS scan_count, values(SCVPortScanDetailsProtocol) AS protocols\n        BY src_device, dst_device\n| sort -scan_count",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Port Scan Source-Destination Pairs"
+    },
+    "ds_cv_new_components": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" SCVEventtype=new_component\n| eval device_name=coalesce(SCVComponentName,\"Unnamed device\")\n| table _time, host, device_name, SCVComponentId, msg\n| sort -_time",
+        "refresh": "120s",
+        "refreshType": "delay"
+      },
+      "name": "New Components Detected"
+    },
+    "ds_cv_timeline": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\"\n| eval event_type=coalesce(SCVEventtype,\"other\")\n| timechart span=30m count BY event_type",
+        "refresh": "300s",
+        "refreshType": "delay"
+      },
+      "name": "CV Events Timeline"
+    },
+    "ds_cv_total_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\"\n| stats count AS total_cv_events",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Total CV Event Count"
+    }
+  },
+  "visualizations": {
+    "viz_bg_kpis": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_charts": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_tables": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_kpi_total": {
+      "type": "splunk.singlevalue",
+      "title": "Total CV Events",
+      "dataSources": {
+        "primary": "ds_cv_total_count"
+      },
+      "options": {
+        "majorField": "total_cv_events",
+        "majorColor": "#00A4FD",
+        "backgroundColor": "transparent",
+        "majorFontSize": 48
+      }
+    },
+    "viz_event_type_pie": {
+      "type": "splunk.pie",
+      "title": "Events by Type",
+      "dataSources": {
+        "primary": "ds_cv_event_type_breakdown"
+      },
+      "options": {
+        "labelField": "event_type",
+        "seriesColors": [
+          "#F74B4A",
+          "#FFB300",
+          "#00A4FD",
+          "#00C853",
+          "#9B59B6",
+          "#1FBAD6"
+        ]
+      }
+    },
+    "viz_cv_timeline": {
+      "type": "splunk.column",
+      "title": "Cyber Vision Events Timeline",
+      "dataSources": {
+        "primary": "ds_cv_timeline"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "xField": "_time",
+        "legendDisplay": "bottom"
+      }
+    },
+    "viz_port_scans_table": {
+      "type": "splunk.table",
+      "title": "Port Scan Activity",
+      "dataSources": {
+        "primary": "ds_cv_port_scans"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed"
+      }
+    },
+    "viz_new_components_table": {
+      "type": "splunk.table",
+      "title": "New Devices Detected",
+      "dataSources": {
+        "primary": "ds_cv_new_components"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed"
+      }
+    },
+    "viz_all_events_table": {
+      "type": "splunk.table",
+      "title": "All Cyber Vision Events",
+      "dataSources": {
+        "primary": "ds_cv_all_events"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed",
+        "rowNumbers": true
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 1100,
+      "display": "auto-scale",
+      "backgroundColor": "#101014"
+    },
+    "globalInputs": [
+      "input_global_time",
+      "input_event_type"
+    ],
+    "structure": [
+      {
+        "item": "viz_bg_kpis",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 20,
+          "w": 1400,
+          "h": 160
+        }
+      },
+      {
+        "item": "viz_kpi_total",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 30,
+          "w": 680,
+          "h": 140
+        }
+      },
+      {
+        "item": "viz_event_type_pie",
+        "type": "block",
+        "position": {
+          "x": 740,
+          "y": 30,
+          "w": 660,
+          "h": 140
+        }
+      },
+      {
+        "item": "viz_bg_charts",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 195,
+          "w": 1400,
+          "h": 290
+        }
+      },
+      {
+        "item": "viz_cv_timeline",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 210,
+          "w": 1360,
+          "h": 260
+        }
+      },
+      {
+        "item": "viz_bg_tables",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 500,
+          "w": 1400,
+          "h": 580
+        }
+      },
+      {
+        "item": "viz_port_scans_table",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 515,
+          "w": 670,
+          "h": 260
+        }
+      },
+      {
+        "item": "viz_new_components_table",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 515,
+          "w": 670,
+          "h": 260
+        }
+      },
+      {
+        "item": "viz_all_events_table",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 790,
+          "w": 1360,
+          "h": 275
+        }
+      }
+    ]
+  },
+  "applicationProperties": {
+    "theme": "dark"
+  }
+}
+]]></definition>
+</dashboard>

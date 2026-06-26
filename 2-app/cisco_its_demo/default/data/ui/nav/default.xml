@@ -1,0 +1,8 @@
+<nav search_view="search" color="#1A1A2E">
+  <view name="security_overview" default="true" label="Security Overview"/>
+  <view name="risk_correlation" label="Risk Correlation"/>
+  <view name="cyber_vision_events" label="Cyber Vision Events"/>
+  <view name="cabinet_status" label="Cabinet Status"/>
+  <view name="asset_map" label="Asset Map"/>
+  <view name="search" label="Search"/>
+</nav>

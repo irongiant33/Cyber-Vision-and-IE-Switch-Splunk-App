@@ -1,0 +1,56 @@
+# Critical Event Scenario — Door Open + Port Scan Correlation
+# This is the HEADLINE DEMO SCENARIO
+#
+# Simulates the primary use case:
+#   1. IE3400 cabinet door opens (physical breach)
+#   2. Within 5 minutes: Cyber Vision detects a port scan
+#   3. Risk Correlation dashboard shows correlated incident
+#   4. All 4 alerts fire
+
+name: critical_event
+description: >
+  Cabinet door opens, followed immediately by port scan from unknown device.
+  Demonstrates the physical+cyber risk correlation use case.
+  Expected: All 4 alerts fire, Risk Correlation shows score >= 80.
+
+generators:
+  cisco_cybervision:
+    weight: 1.0
+    event_sequence:
+      - type: port_scan        # Fires immediately after door open
+      - type: new_component    # New device detected (came in through the door?)
+      - type: security_event   # Additional suspicious activity
+      - type: port_scan        # Follow-up scan
+
+  cisco_iosxe:
+    weight: 1.0
+    event_sequence:
+      - type: door_alarm_triggered    # Cabinet door opens — TIME 0
+      - type: config_change           # Attacker touches device config
+      - type: login                   # Login attempt
+      - type: door_alarm_cleared      # Door closes
+
+  cisco_ise:
+    weight: 1.0
+    event_sequence:
+      - type: auth_failure    # Multiple auth failures
+      - type: auth_failure
+      - type: auth_failure
+      - type: auth_success    # Attacker eventually gets in
+
+expected_alerts:
+  - Cabinet Physical Breach Risk
+  - New OT Device Detected
+  - Port Scan in OT Network
+  - High Risk Correlation Score
+
+expected_dashboards:
+  - risk_correlation: "1+ correlated incidents, risk_score >= 80"
+  - security_overview: "All 4 KPIs elevated"
+  - cyber_vision_events: "Port scan and new device visible"
+
+demo_talking_points:
+  - "Notice how the door open and port scan events appear within seconds of each other"
+  - "The risk score of 100 means they happened within 60 seconds — strong temporal correlation"
+  - "Now watch what happens when I adjust the Risk Window from 15 minutes to 5 minutes..."
+  - "The system detected this in under 5 minutes — compare that to manual log correlation"

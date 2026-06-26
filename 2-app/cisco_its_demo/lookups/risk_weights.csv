@@ -1,0 +1,12 @@
+event_type,risk_base_score,risk_category,description,cim_data_model,action_required
+port_scan,90,Critical,Active port scanning detected in OT network - high confidence attack precursor,Intrusion Detection,Immediate investigation
+new_component,70,High,Previously unknown device joined OT network - potential unauthorized asset,Network Traffic,Verify and approve or isolate device
+security,75,High,Cyber Vision generic security event,Intrusion Detection,Investigate
+alarm_triggered,60,Medium,Physical cabinet door opened - normal maintenance or unauthorized access,Change,Verify with maintenance schedule
+component_lost,50,Medium,Known device disconnected from OT network,Network Traffic,Check device health
+unauthorized_protocol,80,High,Prohibited protocol detected on OT network,Intrusion Detection,Investigate and block
+baseline_deviation,65,High,Communication outside learned baseline detected,Intrusion Detection,Investigate
+firmware_change,85,Critical,Firmware version change detected on OT device - potential tampering,Change,Immediate investigation
+auth_failure,55,Medium,Authentication failure on network device,Authentication,Verify credentials and check for brute force
+config_change,60,Medium,Configuration change detected on network device,Change,Verify authorized change
+interface_down,40,Low,Network interface went down,Network Traffic,Check physical connection

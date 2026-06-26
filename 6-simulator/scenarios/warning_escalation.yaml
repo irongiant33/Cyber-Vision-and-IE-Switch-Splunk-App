@@ -1,0 +1,35 @@
+# Warning Escalation Scenario
+# Simulates increasing suspicious activity — new device detected, auth failures rise
+
+name: warning_escalation
+description: Escalating OT network activity — new OT device detected, multiple auth failures
+
+generators:
+  cisco_cybervision:
+    weight: 1.0
+    event_types:
+      - traffic: 0.5
+      - new_component: 0.4
+      - security_event: 0.1
+
+  cisco_iosxe:
+    weight: 0.8
+    event_types:
+      - normal: 0.5
+      - door_alarm: 0.1
+      - config_change: 0.2
+      - login: 0.2
+
+  cisco_ise:
+    weight: 0.8
+    event_types:
+      - auth_success: 0.5
+      - auth_failure: 0.4
+      - authorization: 0.1
+
+expected_alerts:
+  - New OT Device Detected
+
+expected_dashboards:
+  - security_overview: "Elevated new device KPI"
+  - cyber_vision_events: "New devices table populated"

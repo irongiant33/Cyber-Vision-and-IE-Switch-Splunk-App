@@ -1,0 +1,10 @@
+device_ip,device_name,vendor,model,location_name,lat,lon,cabinet_zone,role,notes
+10.100.114.6,Cyber Vision Center,Cisco,Cyber Vision,ITS America Demo Lab,38.9072,-77.0369,Management,Security Analytics,Washington DC convention area coordinates - update for production
+192.168.205.2,IE3400_3AMV,Cisco,IE3400,Roadways Cabinet Alpha,38.9072,-77.0369,Field Cabinet,Network Switch + Door Sensor,ERSPAN mirror to CV Sensor
+192.168.205.222,CV Sensor SEA,Cisco,Cyber Vision SEA,Roadways Cabinet Alpha,38.9072,-77.0369,Field Cabinet,Passive DPI Sensor,ERSPAN capture IP 169.254.1.2 VLAN 2508
+192.168.205.3,Econolite Cobalt,Econolite,Cobalt,Intersection Alpha,38.9072,-77.0369,Field Cabinet,Traffic Signal Controller,Safety-related device - read-only monitoring
+192.168.205.4,Raspberry Pi,Raspberry Pi Foundation,Raspberry Pi 4,Roadways Cabinet Alpha,38.9072,-77.0369,Field Cabinet,Edge Compute,MAC dc:a6:32:c0:82:af
+192.168.205.130,Jetson Nano,NVIDIA,Jetson Nano,Roadways Cabinet Alpha,38.9072,-77.0369,Field Cabinet,AI Edge Inference,NVIDIA edge device
+192.168.205.150,Daktronics DMS,Daktronics,VFC-3000,Highway Alpha,38.9092,-77.0369,Field Cabinet,Dynamic Message Sign,Variable message sign controller
+192.168.197.21,Unknown Dell Device,Dell,Unknown,ITS Network,38.9072,-77.0369,Unassigned,Unauthorized Asset,Detected by CV new_component event 2026-05-12
+192.168.200.10,Cisco ISE,Cisco,ISE,Data Center,38.9072,-77.0379,Management,Identity Services Engine,[AI-SUGGESTED] Gap-Demo device

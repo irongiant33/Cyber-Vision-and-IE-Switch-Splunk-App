@@ -1,0 +1,267 @@
+<dashboard version="2" theme="dark">
+<label>Security Overview</label>
+<description>ITS America Security Demo — real-time KPIs showing correlated physical and cyber security events across roadway cabinet infrastructure.</description>
+<definition><![CDATA[
+{
+  "title": "Security Overview",
+  "description": "Real-time KPIs showing correlated physical and cyber security events across roadway cabinet infrastructure.",
+  "inputs": {
+    "input_global_time": {
+      "type": "input.timerange",
+      "title": "Time Range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          }
+        }
+      }
+    },
+    "visualizations": {
+      "splunk.singlevalue": {
+        "options": {
+          "backgroundColor": "transparent",
+          "majorFontSize": 44,
+          "majorColor": "#00A4FD"
+        }
+      },
+      "splunk.column": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": ["#00A4FD","#FFB300","#00C853","#F74B4A","#9B59B6","#1FBAD6","#FB7428","#ED0080"]
+        }
+      },
+      "splunk.line": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": ["#00A4FD","#FFB300","#00C853","#F74B4A","#9B59B6","#1FBAD6","#FB7428","#ED0080"]
+        }
+      },
+      "splunk.table": {
+        "options": {
+          "backgroundColor": "transparent",
+          "headerVisibility": "fixed"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_risk_alert_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED\n| append [search index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component)]\n| eval event_time=_time, event_src=sourcetype\n| stats count AS total_events, dc(host) AS affected_hosts BY event_src\n| stats sum(total_events) AS total_correlated_events",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Total Correlated Security Events"
+    },
+    "ds_door_alarms_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED\n| stats count AS door_alarm_count",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Door Alarm Count"
+    },
+    "ds_cv_security_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component OR cat=\"Security Events\")\n| stats count AS cv_security_count",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Cyber Vision Security Event Count"
+    },
+    "ds_new_devices_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" SCVEventtype=new_component\n| stats dc(SCVComponentId) AS new_device_count",
+        "refresh": "120s",
+        "refreshType": "delay"
+      },
+      "name": "New Devices Detected Count"
+    },
+    "ds_event_timeline": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component))\nOR (index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\n| eval log_type=if(sourcetype=\"cisco:iosxe:syslog\",\"Door Open Alert\",\"Cyber Vision Alert\")\n| timechart span=1h count BY log_type",
+        "refresh": "300s",
+        "refreshType": "delay"
+      },
+      "name": "Event Timeline by Type"
+    },
+    "ds_recent_events": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component))\nOR (index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\n| eval event_type=if(sourcetype=\"cisco:iosxe:syslog\",\"Door Open\",coalesce(SCVEventtype,\"CV Security\"))\n| eval description=if(sourcetype=\"cisco:iosxe:syslog\",\"Cabinet door opened\",coalesce(msg,_raw))\n| eval severity_label=if(sourcetype=\"cisco:iosxe:syslog\",\"Medium\",if(SCVEventtype=\"port_scan\",\"High\",\"Medium\"))\n| table _time, host, event_type, description, severity_label\n| sort -_time\n| head 20",
+        "refresh": "30s",
+        "refreshType": "delay"
+      },
+      "name": "Recent Security Events"
+    },
+    "ds_port_scan_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" SCVEventtype=port_scan\n| stats count AS port_scan_count",
+        "refresh": "60s",
+        "refreshType": "delay"
+      },
+      "name": "Port Scan Event Count"
+    }
+  },
+  "visualizations": {
+    "viz_bg_kpis": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_chart": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_table": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_header": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "# ITS Security Overview\n**Cisco Cyber Vision + IE3400 Correlated Security Monitoring**"
+      }
+    },
+    "viz_kpi_door_alarms": {
+      "type": "splunk.singlevalue",
+      "title": "Door Alarms",
+      "dataSources": {
+        "primary": "ds_door_alarms_count"
+      },
+      "options": {
+        "majorField": "door_alarm_count",
+        "majorColor": "> if(value > 5, '#F74B4A', if(value > 0, '#FFB300', '#00C853'))",
+        "backgroundColor": "transparent",
+        "majorFontSize": 48,
+        "unit": "",
+        "trendDisplay": "off"
+      }
+    },
+    "viz_kpi_cv_events": {
+      "type": "splunk.singlevalue",
+      "title": "CV Security Events",
+      "dataSources": {
+        "primary": "ds_cv_security_count"
+      },
+      "options": {
+        "majorField": "cv_security_count",
+        "majorColor": "> if(value > 10, '#F74B4A', if(value > 0, '#FFB300', '#00A4FD'))",
+        "backgroundColor": "transparent",
+        "majorFontSize": 48,
+        "trendDisplay": "off"
+      }
+    },
+    "viz_kpi_new_devices": {
+      "type": "splunk.singlevalue",
+      "title": "New Devices Detected",
+      "dataSources": {
+        "primary": "ds_new_devices_count"
+      },
+      "options": {
+        "majorField": "new_device_count",
+        "majorColor": "> if(value > 0, '#F74B4A', '#00C853')",
+        "backgroundColor": "transparent",
+        "majorFontSize": 48,
+        "trendDisplay": "off"
+      }
+    },
+    "viz_kpi_port_scans": {
+      "type": "splunk.singlevalue",
+      "title": "Port Scans Detected",
+      "dataSources": {
+        "primary": "ds_port_scan_count"
+      },
+      "options": {
+        "majorField": "port_scan_count",
+        "majorColor": "> if(value > 0, '#F74B4A', '#00C853')",
+        "backgroundColor": "transparent",
+        "majorFontSize": 48,
+        "trendDisplay": "off"
+      }
+    },
+    "viz_event_timeline": {
+      "type": "splunk.column",
+      "title": "Security Events Over Time",
+      "dataSources": {
+        "primary": "ds_event_timeline"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "xField": "_time",
+        "seriesColors": ["#F74B4A","#FFB300","#00A4FD"],
+        "legendDisplay": "bottom"
+      }
+    },
+    "viz_recent_events": {
+      "type": "splunk.table",
+      "title": "Recent Security Events",
+      "dataSources": {
+        "primary": "ds_recent_events"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed",
+        "rowNumbers": false,
+        "dataOverlayMode": "none"
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 900,
+      "display": "auto-scale",
+      "backgroundColor": "#101014"
+    },
+    "globalInputs": ["input_global_time"],
+    "structure": [
+      { "item": "viz_header", "type": "block", "position": { "x": 20, "y": 10, "w": 1400, "h": 55 } },
+      { "item": "viz_bg_kpis", "type": "block", "position": { "x": 20, "y": 75, "w": 1400, "h": 155 } },
+      { "item": "viz_kpi_door_alarms", "type": "block", "position": { "x": 40, "y": 85, "w": 320, "h": 135 } },
+      { "item": "viz_kpi_cv_events", "type": "block", "position": { "x": 380, "y": 85, "w": 320, "h": 135 } },
+      { "item": "viz_kpi_new_devices", "type": "block", "position": { "x": 720, "y": 85, "w": 320, "h": 135 } },
+      { "item": "viz_kpi_port_scans", "type": "block", "position": { "x": 1060, "y": 85, "w": 340, "h": 135 } },
+      { "item": "viz_bg_chart", "type": "block", "position": { "x": 20, "y": 250, "w": 1400, "h": 320 } },
+      { "item": "viz_event_timeline", "type": "block", "position": { "x": 40, "y": 265, "w": 1360, "h": 290 } },
+      { "item": "viz_bg_table", "type": "block", "position": { "x": 20, "y": 590, "w": 1400, "h": 290 } },
+      { "item": "viz_recent_events", "type": "block", "position": { "x": 40, "y": 605, "w": 1360, "h": 265 } }
+    ]
+  },
+  "applicationProperties": {
+    "theme": "dark"
+  }
+}
+]]></definition>
+</dashboard>

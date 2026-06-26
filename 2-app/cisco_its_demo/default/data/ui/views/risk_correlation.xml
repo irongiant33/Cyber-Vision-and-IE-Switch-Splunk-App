@@ -1,0 +1,425 @@
+<dashboard version="2" theme="dark">
+<label>Risk Correlation</label>
+<description>Headline demo dashboard: correlates IE3400 door-open alarms with Cyber Vision security events. Risk window is tunable to match your organization's risk tolerance.</description>
+<definition><![CDATA[
+{
+  "title": "Risk Correlation",
+  "description": "Correlates physical cabinet door-open alarms with Cyber Vision OT security events. Tune the risk window to match your organization's risk tolerance.",
+  "inputs": {
+    "input_global_time": {
+      "type": "input.timerange",
+      "title": "Time Range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    },
+    "input_risk_window": {
+      "type": "input.dropdown",
+      "title": "Risk Correlation Window",
+      "options": {
+        "token": "risk_window_seconds",
+        "defaultValue": "900",
+        "items": [
+          {
+            "label": "5 minutes (strict)",
+            "value": "300"
+          },
+          {
+            "label": "15 minutes (default)",
+            "value": "900"
+          },
+          {
+            "label": "30 minutes (lenient)",
+            "value": "1800"
+          },
+          {
+            "label": "60 minutes (broad)",
+            "value": "3600"
+          }
+        ]
+      }
+    },
+    "input_risk_filter": {
+      "type": "input.dropdown",
+      "title": "Min Risk Score",
+      "options": {
+        "token": "min_risk_score",
+        "defaultValue": "40",
+        "items": [
+          {
+            "label": "All Events (>= 40)",
+            "value": "40"
+          },
+          {
+            "label": "Medium (>= 60)",
+            "value": "60"
+          },
+          {
+            "label": "High (>= 80)",
+            "value": "80"
+          },
+          {
+            "label": "Critical (= 100)",
+            "value": "100"
+          }
+        ]
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          }
+        }
+      }
+    },
+    "visualizations": {
+      "splunk.line": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.area": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.column": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.bar": {
+        "options": {
+          "backgroundColor": "transparent",
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.pie": {
+        "options": {
+          "seriesColors": [
+            "#00A4FD",
+            "#FFB300",
+            "#00C853",
+            "#F74B4A",
+            "#9B59B6",
+            "#1FBAD6",
+            "#FB7428",
+            "#ED0080"
+          ]
+        }
+      },
+      "splunk.singlevalue": {
+        "options": {
+          "backgroundColor": "transparent",
+          "majorFontSize": 44,
+          "majorColor": "#00A4FD"
+        }
+      },
+      "splunk.table": {
+        "options": {
+          "backgroundColor": "transparent",
+          "headerVisibility": "fixed"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_correlated_events": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\nOR (index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component OR cat=\"Security Events\"))\n| eval log_type=if(sourcetype=\"cisco:iosxe:syslog\",\"door_open\",\"cv_security\")\n| bin _time span=15m AS window_start\n| eval door_time=if(log_type=\"door_open\",_time,null())\n| eval cv_time=if(log_type=\"cv_security\",_time,null())\n| eval door_host=if(log_type=\"door_open\",host,null())\n| eval cv_host=if(log_type=\"cv_security\",host,null())\n| eval cv_event=if(log_type=\"cv_security\",coalesce(SCVEventtype,\"security\"),null())\n| eval cv_desc=if(log_type=\"cv_security\",coalesce(msg,\"Security event\"),null())\n| stats max(door_time) AS door_time, max(cv_time) AS cv_time,\n        values(cv_event) AS cv_events, values(cv_desc) AS cv_descriptions,\n        values(door_host) AS door_host, values(cv_host) AS cv_host BY window_start\n| eval time_delta=abs(cv_time-door_time)\n| eval risk_score=if(time_delta<60,100,if(time_delta<300,80,if(time_delta<900,60,40)))\n| eval risk_label=if(risk_score>=80,\"CRITICAL\",if(risk_score>=60,\"HIGH\",if(risk_score>=40,\"MEDIUM\",\"LOW\")))\n| eval door_time_fmt=strftime(door_time,\"%Y-%m-%d %H:%M:%S\")\n| eval cv_time_fmt=strftime(cv_time,\"%Y-%m-%d %H:%M:%S\")\n| eval time_delta_min=round(time_delta/60,1)\n| where isnotnull(door_time) AND isnotnull(cv_time) AND time_delta<$risk_window_seconds$ AND risk_score>=$min_risk_score$\n| table door_host, cv_host, door_time_fmt, cv_time_fmt, time_delta_min, risk_score, risk_label, cv_events, cv_descriptions\n| sort -risk_score",
+        "refresh": "30s",
+        "refreshType": "delay"
+      },
+      "name": "Correlated Door + CV Events with Risk Score"
+    },
+    "ds_risk_count": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\nOR (index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component))\n| eval log_type=if(sourcetype=\"cisco:iosxe:syslog\",\"door_open\",\"cv_security\")\n| bin _time span=15m AS window_start\n| eval door_time=if(log_type=\"door_open\",_time,null())\n| eval cv_time=if(log_type=\"cv_security\",_time,null())\n| stats max(door_time) AS door_time, max(cv_time) AS cv_time BY window_start\n| eval time_delta=abs(cv_time-door_time)\n| eval risk_score=if(time_delta<60,100,if(time_delta<300,80,if(time_delta<900,60,40)))\n| where isnotnull(door_time) AND isnotnull(cv_time) AND time_delta<$risk_window_seconds$ AND risk_score>=$min_risk_score$\n| stats count AS correlated_count",
+        "refresh": "30s",
+        "refreshType": "delay"
+      },
+      "name": "Correlated Event Count"
+    },
+    "ds_max_risk_score": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\nOR (index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component))\n| eval log_type=if(sourcetype=\"cisco:iosxe:syslog\",\"door_open\",\"cv_security\")\n| bin _time span=15m AS window_start\n| eval door_time=if(log_type=\"door_open\",_time,null())\n| eval cv_time=if(log_type=\"cv_security\",_time,null())\n| stats max(door_time) AS door_time, max(cv_time) AS cv_time BY window_start\n| eval time_delta=abs(cv_time-door_time)\n| eval risk_score=if(time_delta<60,100,if(time_delta<300,80,if(time_delta<900,60,40)))\n| where isnotnull(door_time) AND isnotnull(cv_time) AND time_delta<$risk_window_seconds$\n| stats max(risk_score) AS max_risk_score",
+        "refresh": "30s",
+        "refreshType": "delay"
+      },
+      "name": "Maximum Risk Score"
+    },
+    "ds_risk_trend": {
+      "type": "ds.search",
+      "options": {
+        "query": "(index=cisco_its_network sourcetype=\"cisco:iosxe:syslog\" iosxe_mnemonic=ALARM_INPUT_TRIGGERED)\nOR (index=cisco_its_security sourcetype=\"cisco:cybervision:syslog\" (SCVEventtype=port_scan OR SCVEventtype=new_component))\n| eval log_type=if(sourcetype=\"cisco:iosxe:syslog\",\"door_open\",\"cv_security\")\n| timechart span=1h count BY log_type",
+        "refresh": "300s",
+        "refreshType": "delay"
+      },
+      "name": "Event Count by Type Over Time"
+    }
+  },
+  "visualizations": {
+    "viz_bg_header": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#F74B4A",
+        "strokeWidth": 2,
+        "rx": 8
+      }
+    },
+    "viz_bg_kpis": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_trend": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_bg_table": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#1A1A2E",
+        "strokeColor": "#2C2C3A",
+        "strokeWidth": 1,
+        "rx": 12
+      }
+    },
+    "viz_header_text": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "## Risk Correlation Dashboard\n**Physical breach + cyber event correlation \u2014 tunable risk window**"
+      }
+    },
+    "viz_kpi_corr_count": {
+      "type": "splunk.singlevalue",
+      "title": "Correlated Incidents",
+      "dataSources": {
+        "primary": "ds_risk_count"
+      },
+      "options": {
+        "majorField": "correlated_count",
+        "majorColor": "> if(value > 3, '#F74B4A', if(value > 0, '#FFB300', '#00C853'))",
+        "backgroundColor": "transparent",
+        "majorFontSize": 56
+      }
+    },
+    "viz_kpi_max_risk": {
+      "type": "splunk.singlevalue",
+      "title": "Max Risk Score",
+      "dataSources": {
+        "primary": "ds_max_risk_score"
+      },
+      "options": {
+        "majorField": "max_risk_score",
+        "majorColor": "> if(value >= 80, '#F74B4A', if(value >= 60, '#FFB300', '#00C853'))",
+        "backgroundColor": "transparent",
+        "majorFontSize": 56,
+        "unit": "/100",
+        "unitPosition": "after"
+      }
+    },
+    "viz_risk_trend": {
+      "type": "splunk.column",
+      "title": "Events Over Time (Door Open vs CV Security)",
+      "dataSources": {
+        "primary": "ds_risk_trend"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "xField": "_time",
+        "seriesColors": [
+          "#FFB300",
+          "#F74B4A"
+        ],
+        "legendDisplay": "bottom",
+        "legendLabels": [
+          "Door Open Alert",
+          "Cyber Vision Alert"
+        ]
+      }
+    },
+    "viz_corr_table": {
+      "type": "splunk.table",
+      "title": "Correlated Events \u2014 Risk Score Table",
+      "dataSources": {
+        "primary": "ds_correlated_events"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "headerVisibility": "fixed",
+        "rowNumbers": true,
+        "dataOverlayMode": "none"
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 960,
+      "display": "auto-scale",
+      "backgroundColor": "#101014"
+    },
+    "globalInputs": [
+      "input_global_time",
+      "input_risk_window",
+      "input_risk_filter"
+    ],
+    "structure": [
+      {
+        "item": "viz_bg_header",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 10,
+          "w": 1400,
+          "h": 60
+        }
+      },
+      {
+        "item": "viz_header_text",
+        "type": "block",
+        "position": {
+          "x": 30,
+          "y": 15,
+          "w": 900,
+          "h": 50
+        }
+      },
+      {
+        "item": "viz_bg_kpis",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 85,
+          "w": 1400,
+          "h": 155
+        }
+      },
+      {
+        "item": "viz_kpi_corr_count",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 95,
+          "w": 680,
+          "h": 135
+        }
+      },
+      {
+        "item": "viz_kpi_max_risk",
+        "type": "block",
+        "position": {
+          "x": 740,
+          "y": 95,
+          "w": 660,
+          "h": 135
+        }
+      },
+      {
+        "item": "viz_bg_trend",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 255,
+          "w": 1400,
+          "h": 280
+        }
+      },
+      {
+        "item": "viz_risk_trend",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 270,
+          "w": 1360,
+          "h": 250
+        }
+      },
+      {
+        "item": "viz_bg_table",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 550,
+          "w": 1400,
+          "h": 390
+        }
+      },
+      {
+        "item": "viz_corr_table",
+        "type": "block",
+        "position": {
+          "x": 40,
+          "y": 565,
+          "w": 1360,
+          "h": 365
+        }
+      }
+    ]
+  },
+  "applicationProperties": {
+    "theme": "dark"
+  }
+}
+]]></definition>
+</dashboard>

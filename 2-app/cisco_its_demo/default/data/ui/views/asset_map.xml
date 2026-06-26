@@ -1,0 +1,120 @@
+<form version="1.1" theme="dark">
+<label>Asset Map</label>
+<description>Geospatial visualization of ITS roadway cabinet locations, device status, and active security alerts on a map view.</description>
+
+<fieldset submitButton="false" autoRun="true">
+  <input type="time" token="global_time" searchWhenChanged="true">
+    <label>Time Range</label>
+    <default>
+      <earliest>-24h@h</earliest>
+      <latest>now</latest>
+    </default>
+  </input>
+</fieldset>
+
+<row>
+  <panel>
+    <single>
+      <title>Active Devices</title>
+      <search>
+        <query>
+(index=cisco_its_security sourcetype="cisco:cybervision:syslog")
+OR (index=cisco_its_network sourcetype="cisco:iosxe:syslog")
+| stats latest(_time) AS last_seen BY host
+| eval is_active=if(now()-last_seen&lt;3600,1,0)
+| stats sum(is_active) AS active_devices
+        </query>
+        <earliest>$global_time.earliest$</earliest>
+        <latest>$global_time.latest$</latest>
+        <refresh>120s</refresh>
+        <refreshType>delay</refreshType>
+      </search>
+      <option name="field">active_devices</option>
+      <option name="underLabel">Online in last hour</option>
+      <option name="useColors">true</option>
+    </single>
+  </panel>
+</row>
+
+<row>
+  <panel>
+    <title>Device Locations Map</title>
+    <viz type="leaflet_maps_app.maps-plus">
+      <search>
+        <query>
+| inputlookup device_locations
+| eval latitude=tonumber(lat)
+| eval longitude=tonumber(lon)
+| where isnotnull(latitude) AND isnotnull(longitude)
+| fillnull value="Unknown" location_name, device_name, cabinet_zone, role
+| eval description=device_name." | ".location_name." | Zone: ".cabinet_zone." | Role: ".role
+| table device_ip, device_name, location_name, latitude, longitude, cabinet_zone, role, description
+        </query>
+        <earliest>$global_time.earliest$</earliest>
+        <latest>$global_time.latest$</latest>
+        <refresh>120s</refresh>
+        <refreshType>delay</refreshType>
+      </search>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.latField">latitude</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.lonField">longitude</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.mapTile">CartoDB.DarkMatter</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.zoom">12</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.center">38.9072,-77.0369</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.cluster">false</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.layerType">marker</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.tooltip">description</option>
+      <option name="display.visualizations.custom.leaflet_maps_app.maps-plus.markerColor">blue</option>
+    </viz>
+  </panel>
+</row>
+
+<row>
+  <panel>
+    <title>Cabinet Summary by Zone</title>
+    <table>
+      <search>
+        <query>
+(index=cisco_its_security sourcetype="cisco:cybervision:syslog")
+OR (index=cisco_its_network sourcetype="cisco:iosxe:syslog")
+| lookup device_locations device_ip AS host OUTPUTNEW location_name, cabinet_zone, device_name
+| fillnull value="Unknown Location" location_name
+| fillnull value="Unknown Zone" cabinet_zone
+| stats count AS event_count, dc(host) AS device_count, latest(_time) AS last_seen
+    BY location_name, cabinet_zone
+| eval status=if(now()-last_seen&lt;3600,"Active","Inactive")
+| sort -event_count
+        </query>
+        <earliest>$global_time.earliest$</earliest>
+        <latest>$global_time.latest$</latest>
+        <refresh>120s</refresh>
+        <refreshType>delay</refreshType>
+      </search>
+      <option name="drilldown">none</option>
+    </table>
+  </panel>
+  <panel>
+    <title>Full Device Inventory</title>
+    <table>
+      <search>
+        <query>
+(index=cisco_its_security sourcetype="cisco:cybervision:syslog")
+OR (index=cisco_its_network sourcetype="cisco:iosxe:syslog")
+| stats latest(_time) AS last_seen, count AS total_events BY host, sourcetype
+| lookup device_locations device_ip AS host OUTPUTNEW device_name, location_name, role, lat, lon
+| eval minutes_since=round((now()-last_seen)/60,0)
+| eval status=if(minutes_since&lt;60,"Online","Offline")
+| table device_name, host, role, location_name, status, total_events, minutes_since
+| sort status, -total_events
+        </query>
+        <earliest>$global_time.earliest$</earliest>
+        <latest>$global_time.latest$</latest>
+        <refresh>120s</refresh>
+        <refreshType>delay</refreshType>
+      </search>
+      <option name="drilldown">none</option>
+      <option name="rowNumbers">true</option>
+    </table>
+  </panel>
+</row>
+
+</form>
